@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRequest, parseResponse, buildPlamoRequest, parsePlamoResponse } from "./api.js";
+import { buildRequest, parseResponse, buildPlamoRequest, parsePlamoResponse, lookupCache, updateCache } from "./api.js";
 
 test("buildPlamoRequest: chat completions, Bearer auth, explicit max_tokens", () => {
   const { url, headers, body } = buildPlamoRequest("pk-test", ["Hello", "World"]);
@@ -54,4 +54,20 @@ test("parseResponse: throws on count mismatch", () => {
 test("parseResponse: throws on refusal / max_tokens", () => {
   assert.throws(() => parseResponse({ stop_reason: "refusal", content: [] }, 1), /refusal/);
   assert.throws(() => parseResponse({ stop_reason: "max_tokens", content: [] }, 1), /max_tokens/);
+});
+
+test("lookupCache: hits keep order, misses are listed by index, provider is part of the key", () => {
+  const cache = updateCache({}, "plamo", ["a"], ["あ"]);
+  const r = lookupCache(cache, "plamo", ["a", "b", "a"]);
+  assert.deepEqual(r.translations, ["あ", undefined, "あ"]);
+  assert.deepEqual(r.missing, [1]);
+  assert.deepEqual(lookupCache(cache, "claude", ["a"]).missing, [0]);
+});
+
+test("updateCache: does not mutate input, drops oldest beyond max", () => {
+  const c0 = updateCache({}, "p", ["a", "b"], ["A", "B"], 3);
+  const c1 = updateCache(c0, "p", ["c", "d"], ["C", "D"], 3);
+  assert.equal(Object.keys(c0).length, 2);
+  assert.deepEqual(lookupCache(c1, "p", ["a", "b", "c", "d"]).missing, [0]);
+  assert.deepEqual(lookupCache(c1, "p", ["b", "c", "d"]).translations, ["B", "C", "D"]);
 });

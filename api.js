@@ -74,3 +74,21 @@ export function parseResponse(res, n) {
   if (translations.length !== n) throw new Error(`count mismatch: ${translations.length} != ${n}`);
   return translations;
 }
+
+// 翻訳キャッシュ: { "provider\0原文": 訳文 }。挿入順で古いものから捨てる (FIFO)
+const ck = (provider, text) => provider + "\0" + text;
+
+export function lookupCache(cache, provider, texts) {
+  const translations = texts.map((t) => cache[ck(provider, t)]);
+  const missing = [];
+  translations.forEach((t, i) => t === undefined && missing.push(i));
+  return { translations, missing };
+}
+
+export function updateCache(cache, provider, texts, translations, max = 2000) {
+  const next = { ...cache };
+  texts.forEach((t, i) => { delete next[ck(provider, t)]; next[ck(provider, t)] = translations[i]; });
+  const keys = Object.keys(next);
+  for (const k of keys.slice(0, Math.max(0, keys.length - max))) delete next[k];
+  return next;
+}
