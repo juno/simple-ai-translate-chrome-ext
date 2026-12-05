@@ -13,7 +13,7 @@
 
 ## デモ
 
-https://github.com/user-attachments/assets/260cc1d2-222d-4f0d-b118-3ad54dbf943c
+https://github.com/user-attachments/assets/aa357ebc-2115-4115-a7fe-dd8f7155881a
 
 ## インストール
 
