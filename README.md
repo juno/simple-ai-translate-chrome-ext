@@ -2,6 +2,8 @@
 
 アイコンをクリックするとページ全体を日本語に翻訳する Chrome 拡張 (Manifest V3)。
 
+[PLaMo翻訳のブラウザ拡張](https://translate.preferredai.jp/browser-extension/) の挙動を再現した非公式の実装。Preferred Networks とは関係ない。
+
 - プロバイダ: PLaMo (`plamo-3.1-prime`、デフォルト) / Claude (`claude-haiku-5-5`)
 - 本文の葉ブロック (`p`, `li`, `h1`-`h6` など) のうち、ビューポート (上下400px先読み) に入ったものだけを最大20件ずつバッチ翻訳
 - 翻訳結果を `chrome.storage.local` にキャッシュ (最大2000件、古いものから破棄)。リロード後や別ページの同一文言はAPIを呼ばない
