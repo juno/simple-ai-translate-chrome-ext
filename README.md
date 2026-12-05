@@ -1,4 +1,4 @@
-# Claude Page Translate
+# Simple AI Translate
 
 アイコンをクリックするとページ全体を日本語に翻訳する Chrome 拡張 (Manifest V3)。
 
@@ -19,7 +19,7 @@ API キーと翻訳キャッシュは `chrome.storage.local` に保存される�
 
 ## 使い方
 
-翻訳したいページで拡張アイコンをクリック。キー未設定なら設定ページが開く。
+翻訳したいページで拡張アイコンをクリック、または `Option + T` (Windows/Linux は `Alt + T`)。キーは `chrome://extensions/shortcuts` で変更できる。キー未設定なら設定ページが開く。
 
 ## テスト
 
