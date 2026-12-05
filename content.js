@@ -36,7 +36,7 @@
       return c;
     });
 
-  let queue = [], timer;
+  let queue = [], timer, failed = false;
   const total = { calls: 0, hit: 0, total: 0, inTok: 0, outTok: 0, cost: 0 };
   let box;
   const hideStats = () => box?.remove();
@@ -53,7 +53,8 @@
     document.documentElement.append(box);
   };
   const flush = async () => {
-    const batch = queue.splice(0, 20);
+    // 小さく分けて並列に投げる: 出力トークン数に比例する待ち時間を短くし、先頭の結果を早く出す
+    const batch = queue.splice(0, 5);
     if (queue.length) timer = setTimeout(flush, 0);
     if (!batch.length) return;
     // 翻訳中の要素は薄く色を付ける
@@ -66,7 +67,12 @@
     } finally {
       batch.forEach((e, i) => (e.style.backgroundColor = prevBg[i]));
     }
-    if (res.error) { console.error("[translate]", res.error); io.disconnect(); queue = []; alert(res.error); return; }
+    if (res.error) {
+      io.disconnect(); queue = [];
+      if (failed) return; // 並列で飛ばしているので、alert は最初の1回だけ
+      failed = true;
+      console.error("[translate]", res.error); alert(res.error); return;
+    }
     const st = res.stats;
     for (const k of ["calls", "hit", "total", "inTok", "outTok"]) total[k] += st[k];
     total.cost += st.cost;
