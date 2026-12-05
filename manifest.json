@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Claude Page Translate",
+  "version": "0.1.0",
+  "description": "アイコンをクリックでページ全体を日本語に翻訳 (Claude Haiku)",
+  "permissions": ["storage", "scripting", "activeTab"],
+  "host_permissions": ["https://api.anthropic.com/*", "https://api.platform.preferredai.jp/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {},
+  "options_page": "options.html"
+}

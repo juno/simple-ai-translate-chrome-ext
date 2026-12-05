@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildRequest, parseResponse, buildPlamoRequest, parsePlamoResponse } from "./api.js";
+
+test("buildPlamoRequest: chat completions, Bearer auth, explicit max_tokens", () => {
+  const { url, headers, body } = buildPlamoRequest("pk-test", ["Hello", "World"]);
+  assert.equal(url, "https://api.platform.preferredai.jp/v1/chat/completions");
+  assert.equal(headers.authorization, "Bearer pk-test");
+  const b = JSON.parse(body);
+  assert.equal(b.model, "plamo-3.1-prime");
+  assert.ok(b.max_tokens > 0 && b.max_tokens < 20480);
+  assert.equal(b.messages[0].role, "system");
+  assert.equal(b.messages[1].content, '["Hello","World"]');
+});
+
+const plamo = (content, finish = "stop") => ({ choices: [{ finish_reason: finish, message: { role: "assistant", content } }] });
+
+test("parsePlamoResponse: plain JSON array", () => {
+  assert.deepEqual(parsePlamoResponse(plamo('["a","b"]'), 2), ["a", "b"]);
+});
+
+test("parsePlamoResponse: tolerates ```json fences and surrounding text", () => {
+  assert.deepEqual(parsePlamoResponse(plamo('訳です:\n```json\n["a","b"]\n```'), 2), ["a", "b"]);
+});
+
+test("parsePlamoResponse: throws on length / count mismatch / non-array", () => {
+  assert.throws(() => parsePlamoResponse(plamo('["a"', "length"), 1), /length/);
+  assert.throws(() => parsePlamoResponse(plamo('["a"]'), 2), /count/);
+  assert.throws(() => parsePlamoResponse(plamo("ごめんなさい"), 1), /JSON/);
+});
+
+test("buildRequest: Haiku 5.5, headers, texts embedded as JSON", () => {
+  const { headers, body } = buildRequest("sk-test", ["Hello", "World"]);
+  assert.equal(headers["x-api-key"], "sk-test");
+  assert.equal(headers["anthropic-version"], "2023-06-01");
+  assert.equal(headers["anthropic-dangerous-direct-browser-access"], "true");
+  const b = JSON.parse(body);
+  assert.equal(b.model, "claude-haiku-5-5");
+  assert.equal(b.output_config.effort, "low");
+  assert.equal(b.output_config.format.type, "json_schema");
+  assert.match(b.messages[0].content, /\["Hello","World"\]/);
+});
+
+test("parseResponse: returns translations when count matches", () => {
+  const res = { stop_reason: "end_turn", content: [{ type: "text", text: '{"translations":["こんにちは","世界"]}' }] };
+  assert.deepEqual(parseResponse(res, 2), ["こんにちは", "世界"]);
+});
+
+test("parseResponse: throws on count mismatch", () => {
+  const res = { stop_reason: "end_turn", content: [{ type: "text", text: '{"translations":["a"]}' }] };
+  assert.throws(() => parseResponse(res, 2), /count/);
+});
+
+test("parseResponse: throws on refusal / max_tokens", () => {
+  assert.throws(() => parseResponse({ stop_reason: "refusal", content: [] }, 1), /refusal/);
+  assert.throws(() => parseResponse({ stop_reason: "max_tokens", content: [] }, 1), /max_tokens/);
+});
