@@ -82,3 +82,25 @@ test("costJPY: haiku 5.5 $0.10/$0.50 per MTok at 150円/$, plamo standard 60/250
   assert.ok(Math.abs(costJPY("claude", 1_000_000, 1_000_000) - 90) < 1e-9);
   assert.ok(Math.abs(costJPY("plamo", 1_000_000, 1_000_000) - 310) < 1e-9);
 });
+
+import "./inline.js";
+const parseMarked = globalThis.cptParseMarked;
+
+test("parseMarked: text, nested tags and self-closing tags become a tree", () => {
+  assert.deepEqual(parseMarked("a <x1>b <x2>c</x2></x1> d <x3/>"), [
+    { text: "a " },
+    { id: 1, children: [{ text: "b " }, { id: 2, children: [{ text: "c" }] }] },
+    { text: " d " },
+    { id: 3, children: null },
+  ]);
+  assert.deepEqual(parseMarked("plain"), [{ text: "plain" }]);
+});
+
+test("parseMarked: mismatched or unclosed tags return null", () => {
+  for (const bad of ["<x1>a", "<x1>a</x2>", "a</x1>", "<x1><x2>a</x1></x2>"]) assert.equal(parseMarked(bad), null, bad);
+});
+
+test("system prompts tell the model to keep placeholder tags", () => {
+  assert.match(JSON.parse(buildRequest("k", ["a"]).body).system, /<x1>/);
+  assert.match(JSON.parse(buildPlamoRequest("k", ["a"]).body).messages[0].content, /<x1>/);
+});

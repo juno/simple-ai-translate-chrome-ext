@@ -10,10 +10,35 @@
   );
 
   // ビューポート (+先読み400px) に入った要素だけをバッチ翻訳する
-  // ponytail: テキスト置換のみ (インライン <a>/<b> は消える)。必要ならプレースホルダー方式へ
+  // インライン要素 (<a>, <b> など) は <xN>…</xN> / <xN/> のプレースホルダーにして送り、訳文を受け取ったら元の要素のクローンで組み直す
+  // ponytail: クローンなので JS で付けたイベントリスナーは失われる。壊れたタグはテキストのみにフォールバック
+  const serialize = (el) => {
+    const originals = [];
+    const walk = (node) =>
+      [...node.childNodes].map((n) => {
+        if (n.nodeType === 3) return n.nodeValue;
+        if (n.nodeType !== 1) return "";
+        const id = originals.push(n); // 1始まり
+        return !n.textContent.trim() || n.matches("script,style,noscript")
+          ? `<x${id}/>`
+          : `<x${id}>${walk(n)}</x${id}>`;
+      }).join("");
+    return { text: walk(el).replace(/\s+/g, " ").trim(), originals };
+  };
+  const build = (nodes, originals) =>
+    nodes.map((n) => {
+      if (n.text !== undefined) return document.createTextNode(n.text);
+      const o = originals[n.id - 1];
+      if (!o) return document.createTextNode("");
+      if (!n.children) return o.cloneNode(true);
+      const c = o.cloneNode(false);
+      c.append(...build(n.children, originals));
+      return c;
+    });
+
   let queue = [], timer;
   const total = { calls: 0, hit: 0, total: 0, inTok: 0, outTok: 0, cost: 0 };
-  let box, boxTimer;
+  let box;
   const hideStats = () => box?.remove();
   const showStats = () => {
     hideStats();
@@ -26,14 +51,21 @@
       "border-radius:6px;opacity:.92;cursor:pointer;box-shadow:0 2px 8px #0006";
     box.onclick = hideStats; // クリックで即消す
     document.documentElement.append(box);
-    clearTimeout(boxTimer);
-    boxTimer = setTimeout(hideStats, 5000);
   };
   const flush = async () => {
     const batch = queue.splice(0, 20);
     if (queue.length) timer = setTimeout(flush, 0);
     if (!batch.length) return;
-    const res = await chrome.runtime.sendMessage({ texts: batch.map((e) => e.innerText.trim()) });
+    // 翻訳中の要素は薄く色を付ける
+    const prevBg = batch.map((e) => e.style.backgroundColor);
+    batch.forEach((e) => (e.style.backgroundColor = "rgba(255, 213, 79, .25)"));
+    const ser = batch.map(serialize);
+    let res;
+    try {
+      res = await chrome.runtime.sendMessage({ texts: ser.map((s) => s.text) });
+    } finally {
+      batch.forEach((e, i) => (e.style.backgroundColor = prevBg[i]));
+    }
     if (res.error) { console.error("[translate]", res.error); io.disconnect(); queue = []; alert(res.error); return; }
     const st = res.stats;
     for (const k of ["calls", "hit", "total", "inTok", "outTok"]) total[k] += st[k];
@@ -41,7 +73,10 @@
     showStats();
     batch.forEach((el, i) => {
       el.title = el.innerText.trim(); // ホバーで原文
-      el.textContent = res.translations[i];
+      const tree = cptParseMarked(res.translations[i]);
+      // タグが崩れていたらタグを捨ててテキストだけ入れる (リンクは失われる)
+      if (tree) el.replaceChildren(...build(tree, ser[i].originals));
+      else el.textContent = res.translations[i].replace(/<\/?x\d+\/?>/g, "");
     });
   };
   const io = new IntersectionObserver((entries) => {

@@ -1,7 +1,7 @@
 import { buildRequest, parseResponse, buildPlamoRequest, parsePlamoResponse, lookupCache, updateCache, usageOf, costJPY } from "./api.js";
 
 chrome.action.onClicked.addListener((tab) =>
-  chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] })
+  chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["inline.js", "content.js"] })
 );
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
