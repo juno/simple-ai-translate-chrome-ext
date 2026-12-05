@@ -9,22 +9,24 @@
       !el.querySelector(SEL) && el.innerText.trim().length > 1
   );
 
-  const BATCH = 20;
-  const jobs = [];
-  for (let i = 0; i < els.length; i += BATCH) jobs.push(els.slice(i, i + BATCH));
-
-  // ponytail: 並列数4固定・テキスト置換のみ (インライン <a>/<b> は消える)。必要ならプレースホルダー方式へ
-  let next = 0;
-  const worker = async () => {
-    while (next < jobs.length) {
-      const batch = jobs[next++];
-      const res = await chrome.runtime.sendMessage({ texts: batch.map((e) => e.innerText.trim()) });
-      if (res.error) { console.error("[translate]", res.error); alert(res.error); next = jobs.length; return; }
-      batch.forEach((el, i) => {
-        el.title = el.innerText.trim(); // ホバーで原文
-        el.textContent = res.translations[i];
-      });
-    }
+  // ビューポート (+先読み400px) に入った要素だけをバッチ翻訳する
+  // ponytail: テキスト置換のみ (インライン <a>/<b> は消える)。必要ならプレースホルダー方式へ
+  let queue = [], timer;
+  const flush = async () => {
+    const batch = queue.splice(0, 20);
+    if (queue.length) timer = setTimeout(flush, 0);
+    if (!batch.length) return;
+    const res = await chrome.runtime.sendMessage({ texts: batch.map((e) => e.innerText.trim()) });
+    if (res.error) { console.error("[translate]", res.error); io.disconnect(); queue = []; alert(res.error); return; }
+    batch.forEach((el, i) => {
+      el.title = el.innerText.trim(); // ホバーで原文
+      el.textContent = res.translations[i];
+    });
   };
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { io.unobserve(e.target); queue.push(e.target); }
+    clearTimeout(timer);
+    timer = setTimeout(flush, 100);
+  }, { rootMargin: "400px 0px" });
+  els.forEach((el) => io.observe(el));
 })();
