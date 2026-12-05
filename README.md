@@ -46,3 +46,7 @@ node --test api.test.mjs
 - 動的に追加された要素は翻訳されない。
 - コスト概算の単価は `api.js` の `PRICE` に固定 (PLaMo Standard: 入力60円/出力250円 per 1M tokens、Claude Haiku 5.5: $0.10/$0.50 を150円/$で換算)。料金改定や為替は追従しない。
 - キャッシュの削除 UI はない。消すなら拡張のストレージを直接クリアする。
+
+## ライセンス
+
+[MIT](LICENSE)
