@@ -92,3 +92,21 @@ export function updateCache(cache, provider, texts, translations, max = 2000) {
   for (const k of keys.slice(0, Math.max(0, keys.length - max))) delete next[k];
   return next;
 }
+
+export function usageOf(provider, res) {
+  const u = res.usage ?? {};
+  return provider === "plamo"
+    ? { inTok: u.prompt_tokens ?? 0, outTok: u.completion_tokens ?? 0 }
+    : { inTok: u.input_tokens ?? 0, outTok: u.output_tokens ?? 0 };
+}
+
+// 円 / 1M tokens。
+// ponytail: Claude は $0.10/$0.50 を 150円/$ 固定で換算 (為替は追従しない)。Haiku 5.5 は 100K 超のプロンプトで単価が上がるが、バッチ(20件)では届かない前提。
+// PLaMo は Standard プラン (https://plamo.preferredai.jp/api#pricing, 2026-12-05 確認)。
+const JPY_PER_USD = 150;
+const PRICE = { claude: { in: 0.1 * JPY_PER_USD, out: 0.5 * JPY_PER_USD }, plamo: { in: 60, out: 250 } };
+
+export function costJPY(provider, inTok, outTok) {
+  const p = PRICE[provider];
+  return (inTok * p.in + outTok * p.out) / 1e6;
+}

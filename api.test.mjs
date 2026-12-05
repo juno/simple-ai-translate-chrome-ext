@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRequest, parseResponse, buildPlamoRequest, parsePlamoResponse, lookupCache, updateCache } from "./api.js";
+import { buildRequest, parseResponse, buildPlamoRequest, parsePlamoResponse, lookupCache, updateCache, usageOf, costJPY } from "./api.js";
 
 test("buildPlamoRequest: chat completions, Bearer auth, explicit max_tokens", () => {
   const { url, headers, body } = buildPlamoRequest("pk-test", ["Hello", "World"]);
@@ -70,4 +70,15 @@ test("updateCache: does not mutate input, drops oldest beyond max", () => {
   assert.equal(Object.keys(c0).length, 2);
   assert.deepEqual(lookupCache(c1, "p", ["a", "b", "c", "d"]).missing, [0]);
   assert.deepEqual(lookupCache(c1, "p", ["b", "c", "d"]).translations, ["B", "C", "D"]);
+});
+
+test("usageOf: claude and plamo usage shapes, missing usage is zero", () => {
+  assert.deepEqual(usageOf("claude", { usage: { input_tokens: 10, output_tokens: 5 } }), { inTok: 10, outTok: 5 });
+  assert.deepEqual(usageOf("plamo", { usage: { prompt_tokens: 7, completion_tokens: 3 } }), { inTok: 7, outTok: 3 });
+  assert.deepEqual(usageOf("plamo", {}), { inTok: 0, outTok: 0 });
+});
+
+test("costJPY: haiku 5.5 $0.10/$0.50 per MTok at 150円/$, plamo standard 60/250円 per MTok", () => {
+  assert.ok(Math.abs(costJPY("claude", 1_000_000, 1_000_000) - 90) < 1e-9);
+  assert.ok(Math.abs(costJPY("plamo", 1_000_000, 1_000_000) - 310) < 1e-9);
 });
